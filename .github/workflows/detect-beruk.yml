@@ -19,9 +19,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-beruk-v1
+          key: ${{ runner.os }}-pip-beruk-cpu-v1
           restore-keys: |
-            ${{ runner.os }}-pip-
+            ${{ runner.os }}-pip-beruk-cpu-
 
       - name: Install lightweight CPU deps
         run: |
@@ -30,7 +30,7 @@ jobs:
 
       - name: Run detection
         env:
-          MQTT_HOST: broker.hivemq.com
+          MQTT_HOST: hivemq.com
           MQTT_PORT: "1883"
           MQTT_TOPIC: beruk/alert/kerasim32
         run: python detect.py
