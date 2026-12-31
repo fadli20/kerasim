@@ -15,7 +15,7 @@ jobs:
         with: { python-version: "3.11" }
 
       - name: Install deps
-        run: pip install ultralytics paho-mqtt
+        run: pip install ultralytics "paho-mqtt<2.0.0"
 
       - name: Run detection
         env:
