@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <title>Simulasi ESP32-CAM</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <h1>🧪 Simulasi ESP32-CAM</h1>
+
+  <input type="file" id="file" accept="image/*">
+  <br><br>
+  <button id="upload">📤 Upload ke GitHub</button>
+  <button id="buzzer" disabled>🔔 Buzzer (dimatikan)</button>
+
+  <p>Status: <span id="status">idle</span></p>
+  <p>Keputusan AI: <span id="result">-</span></p>
+  <img id="preview" style="max-width:320px; display:none;">
+
+  <script>
+    // ====== KONFIGURASI (SAMA DENGAN ESP32) ======
+    const CONFIG = {
+      owner: "fadli20",
+      repo:  "kerasim",
+      path:  "images/capture.jpg",
+      token: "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", // fine-grained PAT
+      mqttUrl: "wss://broker.hivemq.com:8884/mqtt",
+      mqttTopic: "beruk/alert/NAMA_UNIK_ANDA", // topik unik!
+      eventType: "beruk-detect"
+    };
+
+    // ====== AUDIO BUZZER (Web Audio API) ======
+    let audioCtx;
+    function buzzerOn() {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.value = 2000;
+      gain.gain.value = 0.2;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 3); // bunyi 3 saat
+    }
+
+    // ====== UPLOAD KE GITHUB (REST API) ======
+    async function uploadToGitHub(file) {
+      const buf = await file.arrayBuffer();
+      const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+
+      const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: {
+          "Authorization": `Bearer ${CONFIG.token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: "upload from simulasi",
+          content: b64,
+          sha: await getSha() // perlu sha jika fail sudah wujud
+        })
+      });
+      if (!res.ok) throw new Error(`Upload gagal: ${res.status}`);
+      setStatus("uploaded");
+
+      // Trigger workflow via repository_dispatch
+      await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/dispatches`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${CONFIG.token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ event_type: CONFIG.eventType })
+      });
+      setStatus("workflow triggered");
+    }
+
+    async function getSha() {
+      try {
+        const r = await fetch(
+          `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`,
+          { headers: { "Authorization": `Bearer ${CONFIG.token}` } }
+        );
+        if (r.ok) { const j = await r.json(); return j.sha; }
+      } catch (_) {}
+      return undefined;
+    }
+
+    // ====== MQTT SUBSCRIBE (SAMA DENGAN ESP32) ======
+    const client = mqtt.connect(CONFIG.mqttUrl, {
+      clientId: "sim-" + Math.random().toString(16).slice(2, 10)
+    });
+    client.on("connect", () => {
+      client.subscribe(CONFIG.mqttTopic);
+      setStatus("mqtt connected");
+    });
+    client.on("message", (topic, payload) => {
+      const msg = JSON.parse(payload.toString());
+      document.getElementById("result").textContent =
+        msg.monkey ? "🐒 BERUK DIKESAN" : "✅ Tiada beruk";
+      if (msg.monkey) {
+        buzzerOn();
+        const b = document.getElementById("buzzer");
+        b.disabled = false;
+        b.textContent = "🔔 BUZZER AKTIF";
+      }
+    });
+
+    // ====== UI HANDLERS ======
+    const fileInput = document.getElementById("file");
+    fileInput.onchange = () => {
+      const f = fileInput.files[0];
+      const img = document.getElementById("preview");
+      img.src = URL.createObjectURL(f);
+      img.style.display = "block";
+    };
+    document.getElementById("upload").onclick = async () => {
+      const f = fileInput.files[0];
+      if (!f) return alert("Pilih gambar dahulu");
+      try { await uploadToGitHub(f); }
+      catch (e) { setStatus("ERROR: " + e.message); }
+    };
+    function setStatus(s) { document.getElementById("status").textContent = s; }
+  </script>
+</body>
+</html>
