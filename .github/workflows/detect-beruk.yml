@@ -12,10 +12,21 @@ jobs:
 
       - name: Setup Python
         uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
+        with:
+          python-version: "3.11"
 
-      - name: Install deps
-        run: pip install ultralytics "paho-mqtt<2.0.0"
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-beruk-v1
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install lightweight CPU deps
+        run: |
+          pip install torch torchvision --index-url https://pytorch.org
+          pip install ultralytics "paho-mqtt<2.0.0"
 
       - name: Run detection
         env:
