@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import paho.mqtt.client as mqtt
 from ultralytics import YOLO
 
@@ -29,19 +30,23 @@ host = os.environ["MQTT_HOST"]
 port = int(os.environ["MQTT_PORT"])
 topic = os.environ["MQTT_TOPIC"]
 
+print(f"MQTT target: {host}:{port} topic={topic}", flush=True)
+
 # Serasi paho-mqtt 1.x dan 2.x
 try:
-    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
-except AttributeError:
+    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+except (AttributeError, TypeError):
     c = mqtt.Client()
 
-print(f"Connecting MQTT {host}:{port} ...", flush=True)
 c.connect(host, port, 60)
+c.loop_start()
 
 info = c.publish(topic, payload, qos=1)
-info.wait_for_publish(timeout=10)  # penting supaya mesej betul-betul dihantar
-print("MQTT published OK", flush=True)
+info.wait_for_publish(timeout=15)
+print("MQTT publish selesai", flush=True)
 
+time.sleep(1)
+c.loop_stop()
 c.disconnect()
 
 with open("result.json", "w") as f:
