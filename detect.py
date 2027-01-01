@@ -11,7 +11,7 @@ print("Loading model:", MODEL, flush=True)
 model = YOLO(MODEL)
 
 print("Running inference on:", IMG, flush=True)
-results = model(IMG, conf=0.4, imgsz=320)
+results = model(IMG, conf=0.85, imgsz=320)
 
 detected = False
 for r in results:
