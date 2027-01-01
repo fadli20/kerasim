@@ -19,17 +19,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          # Gunakan hashFiles untuk kunci cache yang lebih dinamik
-          key: ${{ runner.os }}-pip-beruk-${{ hashFiles('**/requirements.txt', 'detect.py') }}
+          key: ${{ runner.os }}-pip-beruk-cpu-v1
           restore-keys: |
-            ${{ runner.os }}-pip-beruk-
+            ${{ runner.os }}-pip-beruk-cpu-
 
       - name: Install lightweight CPU deps
         run: |
           python -m pip install --upgrade pip wheel
-          # 1. Pasang PyTorch versi CPU dari indeks rasmi
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          # 2. Pasang ultralytics dan paho-mqtt dari PyPI standard
           pip install ultralytics "paho-mqtt<2.0.0"
 
       - name: Run detection
@@ -37,5 +34,7 @@ jobs:
           MQTT_HOST: broker.hivemq.com
           MQTT_PORT: "1883"
           MQTT_TOPIC: beruk/alert/kerasim32
-          YOLO_OFFLINE: "true"
+          CONF_THRESHOLD: "0.85"
+          RAW_CONF: "0.10"
+          IMGSZ: "320"
         run: python detect.py
